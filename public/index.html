@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login – TimetableIQ</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card fade-in">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">📅</div>
+      <div class="auth-logo-text">Timetable<span>IQ</span></div>
+    </div>
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="auth-subtitle">Sign in to your account to continue</p>
+
+    <form id="login-form">
+      <div class="form-group">
+        <label class="form-label" for="email">Email address</label>
+        <input class="form-input" type="email" id="email" name="email" autocomplete="email" placeholder="you@institution.edu" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">
+          Password
+          <a href="/forgot-password.html" style="float:right;font-weight:400;font-size:.8rem">Forgot password?</a>
+        </label>
+        <input class="form-input" type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••" required />
+      </div>
+
+      <!-- MFA row (hidden until server asks) -->
+      <div class="form-group hidden" id="mfa-group">
+        <label class="form-label" for="mfaToken">Authenticator code</label>
+        <input class="form-input" type="text" id="mfaToken" name="mfaToken" inputmode="numeric" maxlength="6" placeholder="000000" />
+      </div>
+
+      <div id="login-error" class="form-error" style="margin-bottom:.75rem"></div>
+
+      <button type="submit" class="btn btn-primary btn-full" id="login-btn">
+        Sign in
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Don't have an account? Contact your administrator.
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+(async () => {
+  // redirect if already logged in
+  const user = await Auth.load();
+  if (user) window.location.href = '/dashboard.html';
+})();
+
+const form   = document.getElementById('login-form');
+const errEl  = document.getElementById('login-error');
+const btn    = document.getElementById('login-btn');
+const mfaGrp = document.getElementById('mfa-group');
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  errEl.textContent = '';
+  btnLoading(btn, true);
+
+  const body = {
+    email:    form.email.value.trim(),
+    password: form.password.value,
+  };
+  if (mfaGrp.classList.contains('hidden') === false) {
+    body.mfaToken = form.mfaToken.value.trim();
+  }
+
+  try {
+    const d = await API.post('/auth/login', body);
+    if (d.mfaRequired) {
+      mfaGrp.classList.remove('hidden');
+      document.getElementById('mfaToken').focus();
+      btnLoading(btn, false);
+      return;
+    }
+    window.location.href = '/dashboard.html';
+  } catch (err) {
+    errEl.textContent = err.data?.error || 'Login failed';
+    btnLoading(btn, false);
+  }
+});
+</script>
+</body>
+</html>

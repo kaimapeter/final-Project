@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Venues – TimetableIQ</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title">Venues</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm nav-admin" onclick="openCreate()">+ Add Venue</button>
+      </div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Type</th><th>Capacity</th><th>Equipment</th><th></th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="5" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add Venue</span>
+      <button class="modal-close" onclick="Modal.close('modal-form')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Venue Name *</label>
+        <input class="form-input" id="f-name" placeholder="Room A101"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Capacity *</label>
+        <input class="form-input" id="f-cap" type="number" min="1" placeholder="40"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Type *</label>
+      <select class="form-select" id="f-type">
+        <option value="classroom">Classroom</option>
+        <option value="lab">Lab</option>
+        <option value="hall">Hall</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Equipment <span class="text-muted">(comma-separated)</span></label>
+      <input class="form-input" id="f-equipment" placeholder="Projector, Whiteboard, Computers"/>
+    </div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button>
+      <button class="btn btn-primary" id="btn-save" onclick="save()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-delete">
+  <div class="modal" style="max-width:360px">
+    <div class="modal-header"><span class="modal-title">Delete Venue</span><button class="modal-close" onclick="Modal.close('modal-delete')">✕</button></div>
+    <p style="font-size:.9rem;color:var(--text-secondary)">Delete <strong id="del-name"></strong>?</p>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-delete')">Cancel</button>
+      <button class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let items=[], editId=null, deleteId=null;
+async function init(){
+  renderSidebar();
+  const user=await requireAuth(); if(!user) return;
+  applyRoleNav(user.role);
+  document.querySelectorAll('.nav-admin').forEach(el=>el.style.display=user.role==='admin'?'':'none');
+  document.getElementById('app').style.display='flex';
+  await load();
+}
+async function load(){
+  try{ const d=await API.get('/venues'); items=d.venues; render(items); }
+  catch(err){ Toast.error(err.message); }
+}
+function render(data){
+  const tbody=document.getElementById('tbody');
+  if(!data.length){ tbody.innerHTML='<tr><td colspan="5" class="table-empty">No venues. Add one above.</td></tr>'; return; }
+  tbody.innerHTML=data.map(v=>`
+    <tr>
+      <td><strong>${v.name}</strong></td>
+      <td><span class="badge ${v.type==='lab'?'badge-green':v.type==='hall'?'badge-amber':'badge-blue'}">${v.type}</span></td>
+      <td>${v.capacity}</td>
+      <td style="font-size:.8rem;color:var(--text-secondary)">${(v.equipment||[]).join(', ')||'–'}</td>
+      <td style="display:flex;gap:.35rem">
+        <button class="btn btn-ghost btn-sm nav-admin" onclick="openEdit('${v._id}')">Edit</button>
+        <button class="btn btn-danger btn-sm nav-admin" onclick="openDelete('${v._id}','${v.name}')">Del</button>
+      </td>
+    </tr>`).join('');
+}
+function openCreate(){ editId=null; document.getElementById('modal-title').textContent='Add Venue'; ['f-name','f-cap','f-equipment'].forEach(id=>document.getElementById(id).value=''); document.getElementById('f-type').value='classroom'; document.getElementById('form-error').textContent=''; Modal.open('modal-form'); }
+function openEdit(id){ const v=items.find(x=>x._id===id); if(!v) return; editId=id; document.getElementById('modal-title').textContent='Edit Venue'; document.getElementById('f-name').value=v.name; document.getElementById('f-cap').value=v.capacity; document.getElementById('f-type').value=v.type; document.getElementById('f-equipment').value=(v.equipment||[]).join(', '); document.getElementById('form-error').textContent=''; Modal.open('modal-form'); }
+async function save(){
+  const name=document.getElementById('f-name').value.trim(), cap=document.getElementById('f-cap').value, errEl=document.getElementById('form-error');
+  errEl.textContent='';
+  if(!name||!cap){ errEl.textContent='Name and capacity are required.'; return; }
+  const body={ name, capacity:Number(cap), type:document.getElementById('f-type').value, equipment:document.getElementById('f-equipment').value.split(',').map(s=>s.trim()).filter(Boolean) };
+  const btn=document.getElementById('btn-save'); btnLoading(btn,true);
+  try{ if(editId){ await API.patch(`/venues/${editId}`,body); Toast.success('Venue updated'); } else{ await API.post('/venues',body); Toast.success('Venue created'); } Modal.close('modal-form'); await load(); } catch(err){ errEl.textContent=err.data?.error||err.message; } finally{ btnLoading(btn,false); }
+}
+function openDelete(id,name){ deleteId=id; document.getElementById('del-name').textContent=name; Modal.open('modal-delete'); }
+document.getElementById('btn-confirm-delete').onclick=async()=>{ try{ await API.delete(`/venues/${deleteId}`); Toast.success('Deleted'); Modal.close('modal-delete'); await load(); } catch(err){ Toast.error(err.message); } };
+init();
+</script>
+</body>
+</html>

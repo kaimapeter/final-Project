@@ -1,0 +1,870 @@
+{
+  "info": {
+    "name": "TimetableIQ API",
+    "description": "Complete API collection for the TimetableIQ automated timetable generation system.\n\nSetup:\n1. Set the `baseUrl` variable to your server (default: http://localhost:5000)\n2. Run 'Login' first — the cookie is stored automatically\n3. All secured endpoints use HTTP-only cookies (handled by Postman)\n\nRoles:\n- admin@university.edu / Admin@1234\n- cs.coord@university.edu / Coord@1234\n- j.owusu@university.edu / Lecturer@1234",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "timetableId", "value": "", "type": "string" },
+    { "key": "courseId", "value": "", "type": "string" },
+    { "key": "lecturerId", "value": "", "type": "string" },
+    { "key": "venueId", "value": "", "type": "string" },
+    { "key": "deptId", "value": "", "type": "string" },
+    { "key": "sessionId", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Admin\",\n  \"email\": \"testadmin@university.edu\",\n  \"password\": \"Admin@1234\",\n  \"role\": \"admin\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "if (json.user) {",
+                  "  pm.collectionVariables.set('currentRole', json.user.role);",
+                  "  console.log('Logged in as:', json.user.role);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@university.edu\",\n  \"password\": \"Admin@1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Coordinator)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cs.coord@university.edu\",\n  \"password\": \"Coord@1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Lecturer)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"j.owusu@university.edu\",\n  \"password\": \"Lecturer@1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns user', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has user object', () => pm.expect(json.user).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@university.edu\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"PASTE_USER_ID\",\n  \"token\": \"PASTE_RAW_TOKEN_FROM_EMAIL\",\n  \"password\": \"NewAdmin@5678\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Setup MFA (Admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/setup-mfa"
+          }
+        },
+        {
+          "name": "Confirm MFA",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/confirm-mfa",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users (Admin only)",
+      "item": [
+        {
+          "name": "List All Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "if (json.users && json.users.length > 0) {",
+                  "  pm.collectionVariables.set('userId', json.users[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "query": [
+                { "key": "role", "value": "lecturer", "disabled": true },
+                { "key": "active", "value": "true", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/users/{{userId}}"
+          }
+        },
+        {
+          "name": "Create User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.user) pm.collectionVariables.set('userId', json.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Lecturer\",\n  \"email\": \"new.lecturer@university.edu\",\n  \"password\": \"Lecturer@5678\",\n  \"role\": \"lecturer\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"role\": \"coordinator\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Deactivate User",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/users/{{userId}}/deactivate"
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/users/{{userId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Departments",
+      "item": [
+        {
+          "name": "List Departments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.departments && json.departments.length > 0) {",
+                  "  pm.collectionVariables.set('deptId', json.departments[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/departments" }
+        },
+        {
+          "name": "Get Department",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/departments/{{deptId}}" }
+        },
+        {
+          "name": "Create Department",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/departments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Physics\",\n  \"code\": \"PHY\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Department",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/departments/{{deptId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Computer Science & Engineering\"\n}" }
+          }
+        },
+        {
+          "name": "Delete Department",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/departments/{{deptId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Lecturers",
+      "item": [
+        {
+          "name": "List Lecturers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.lecturers && json.lecturers.length > 0) {",
+                  "  pm.collectionVariables.set('lecturerId', json.lecturers[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/lecturers" }
+        },
+        {
+          "name": "Get Lecturer",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/lecturers/{{lecturerId}}" }
+        },
+        {
+          "name": "Create Lecturer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/lecturers",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dr. New Lecturer\",\n  \"email\": \"new.lec@university.edu\",\n  \"department\": \"{{deptId}}\",\n  \"qualifications\": [\"PhD Computer Science\"],\n  \"preferences\": {\n    \"noEarlyMornings\": true,\n    \"maxHoursPerDay\": 5\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Lecturer",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/lecturers/{{lecturerId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferences\": {\n    \"noEarlyMornings\": true,\n    \"maxHoursPerDay\": 4\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Profile (Lecturer)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/lecturers/me" }
+        },
+        {
+          "name": "Update My Availability (Lecturer)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/lecturers/me/availability",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unavailableSlots\": [],\n  \"preferences\": {\n    \"noEarlyMornings\": true,\n    \"maxHoursPerDay\": 6\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Lecturer",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/lecturers/{{lecturerId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Courses",
+      "item": [
+        {
+          "name": "List Courses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.courses && json.courses.length > 0) {",
+                  "  pm.collectionVariables.set('courseId', json.courses[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/courses" }
+        },
+        {
+          "name": "Get Course",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/courses/{{courseId}}" }
+        },
+        {
+          "name": "Create Course",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/courses",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"CS401\",\n  \"title\": \"Machine Learning\",\n  \"credits\": 3,\n  \"type\": \"theory\",\n  \"expectedStudents\": 25,\n  \"department\": \"{{deptId}}\",\n  \"lecturer\": \"{{lecturerId}}\",\n  \"studentGroup\": \"STUDENT_GROUP_ID\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Course",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/courses/{{courseId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"credits\": 4,\n  \"expectedStudents\": 30\n}" }
+          }
+        },
+        {
+          "name": "Delete Course",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/courses/{{courseId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Venues",
+      "item": [
+        {
+          "name": "List Venues",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.venues && json.venues.length > 0) {",
+                  "  pm.collectionVariables.set('venueId', json.venues[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/venues" }
+        },
+        {
+          "name": "Get Venue",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/venues/{{venueId}}" }
+        },
+        {
+          "name": "Create Venue",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/venues",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Room C301\",\n  \"capacity\": 50,\n  \"type\": \"classroom\",\n  \"equipment\": [\"Projector\", \"Whiteboard\", \"AC\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Venue",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/venues/{{venueId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"capacity\": 55\n}" }
+          }
+        },
+        {
+          "name": "Delete Venue",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/venues/{{venueId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Time Slots",
+      "item": [
+        {
+          "name": "List Time Slots",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/timeslots" }
+        },
+        {
+          "name": "Create Time Slot",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/timeslots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"day\": \"Monday\",\n  \"startTime\": \"08:00\",\n  \"endTime\": \"09:00\",\n  \"order\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Time Slot",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/timeslots/TIME_SLOT_ID",
+            "body": { "mode": "raw", "raw": "{\n  \"order\": 2\n}" }
+          }
+        },
+        {
+          "name": "Delete Time Slot",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/timeslots/TIME_SLOT_ID" }
+        }
+      ]
+    },
+    {
+      "name": "Student Groups",
+      "item": [
+        {
+          "name": "List Student Groups",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/student-groups" }
+        },
+        {
+          "name": "Create Student Group",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/student-groups",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"CS Year 4\",\n  \"department\": \"{{deptId}}\",\n  \"size\": 22\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Student Group",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/student-groups/GROUP_ID",
+            "body": { "mode": "raw", "raw": "{\n  \"size\": 25\n}" }
+          }
+        },
+        {
+          "name": "Delete Student Group",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/student-groups/GROUP_ID" }
+        }
+      ]
+    },
+    {
+      "name": "Academic Sessions",
+      "item": [
+        {
+          "name": "List Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.academicSessions && json.academicSessions.length > 0) {",
+                  "  pm.collectionVariables.set('sessionId', json.academicSessions[0]._id);",
+                  "  console.log('Session ID saved:', json.academicSessions[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/sessions" }
+        },
+        {
+          "name": "Create Session",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"2025/2026 Semester 1\",\n  \"startDate\": \"2025-09-01\",\n  \"endDate\": \"2025-12-20\",\n  \"isActive\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Session",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/sessions/{{sessionId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" }
+          }
+        },
+        {
+          "name": "Delete Session",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/sessions/{{sessionId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Timetable Generation",
+      "item": [
+        {
+          "name": "Generate Timetables (Institution-wide)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Generation successful', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Returns 3 alternatives', () => pm.expect(json.alternatives).to.have.length(3));",
+                  "if (json.alternatives && json.alternatives.length > 0) {",
+                  "  pm.collectionVariables.set('timetableId', json.alternatives[0]._id);",
+                  "  console.log('Best timetable ID:', json.alternatives[0]._id);",
+                  "  console.log('Best fitness score:', json.alternatives[0].fitnessScore);",
+                  "  console.log('Elapsed:', json.elapsed + 'ms');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/timetables/generate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{sessionId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Generate Timetables (By Department)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/timetables/generate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{sessionId}}\",\n  \"departmentId\": \"{{deptId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Timetables",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/timetables",
+              "query": [
+                { "key": "sessionId", "value": "{{sessionId}}", "disabled": true },
+                { "key": "departmentId", "value": "{{deptId}}", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Timetable (Full Detail)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has entries', () => pm.expect(json.timetable.entries).to.be.an('array'));",
+                  "console.log('Total entries:', json.timetable.entries.length);",
+                  "console.log('Unscheduled:', json.timetable.unscheduled.length);"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/timetables/{{timetableId}}" }
+        },
+        {
+          "name": "Get Timetable Report",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/timetables/{{timetableId}}/report" }
+        },
+        {
+          "name": "Update Timetable Entry (Manual Adjust)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/timetables/{{timetableId}}/entries/0",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueId\": \"{{venueId}}\",\n  \"timeSlotId\": \"TIME_SLOT_ID\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Publish Timetable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Published successfully', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('isPublished is true', () => pm.expect(json.timetable.isPublished).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/api/timetables/{{timetableId}}/publish" }
+        },
+        {
+          "name": "Delete Timetable",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/timetables/{{timetableId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Audit Logs (Admin only)",
+      "item": [
+        {
+          "name": "List Audit Logs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Has logs array', () => pm.expect(json.logs).to.be.an('array'));",
+                  "console.log('Total log entries:', json.total);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?limit=50&skip=0",
+              "query": [
+                { "key": "limit",  "value": "50" },
+                { "key": "skip",   "value": "0"  },
+                { "key": "action", "value": "LOGIN", "disabled": true },
+                { "key": "userId", "value": "{{userId}}", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter Audit Logs by Action",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?action=TIMETABLE",
+              "query": [{ "key": "action", "value": "TIMETABLE" }]
+            }
+          }
+        },
+        {
+          "name": "Filter Audit Logs – Login Events",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?action=LOGIN",
+              "query": [{ "key": "action", "value": "LOGIN" }]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Security Tests",
+      "item": [
+        {
+          "name": "Access Without Auth (should 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 401 without auth', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users" }
+        },
+        {
+          "name": "Lecturer Access Admin Route (should 403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": ["// Login as lecturer first, then run this test"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 401 or 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users" }
+        },
+        {
+          "name": "SQL Injection Attempt (should be safe)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Does not expose error details', () => {",
+                  "  const text = pm.response.text();",
+                  "  pm.expect(text).to.not.include('MongoError');",
+                  "  pm.expect(text).to.not.include('stack');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"'; DROP TABLE users; --\",\n  \"password\": \"anything\"\n}"
+            }
+          }
+        },
+        {
+          "name": "XSS Attempt (should be sanitised)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/departments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"<script>alert('XSS')</script>\",\n  \"code\": \"XSS\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Rate Limit Test – Brute Force Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// After 20 requests, expect 429 Too Many Requests",
+                  "if (pm.response.code === 429) {",
+                  "  pm.test('Rate limit triggered', () => pm.response.to.have.status(429));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@university.edu\",\n  \"password\": \"WrongPassword123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Server healthy', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status ok', () => pm.expect(json.status).to.equal('ok'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/health" }
+        }
+      ]
+    }
+  ]
+}

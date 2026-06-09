@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Audit Logs – TimetableIQ</title><link rel="stylesheet" href="/css/style.css"/></head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title">Audit Logs</span></div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="card-header" style="flex-wrap:wrap;gap:.75rem">
+          <span class="card-title">Security &amp; Activity Logs</span>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <input class="form-input" id="filter-action" placeholder="Filter by action…" style="width:200px" oninput="load()"/>
+            <button class="btn btn-secondary btn-sm" onclick="load()">Refresh</button>
+          </div>
+        </div>
+        <div style="padding:.5rem 0 .75rem;font-size:.8rem;color:var(--text-secondary)">
+          ℹ Logs are hash-chained for tamper detection. Retained for at least 1 year.
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Detail</th><th>IP Address</th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="5" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+        <div id="pagination" style="display:flex;align-items:center;justify-content:space-between;padding:.75rem 0;font-size:.85rem;color:var(--text-secondary)"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let skip=0; const LIMIT=50;
+const ACTION_COLORS={
+  LOGIN:'badge-green',LOGOUT:'badge-grey',LOGIN_FAILED:'badge-red',
+  REGISTER:'badge-blue',PASSWORD_RESET:'badge-amber',PASSWORD_RESET_REQUEST:'badge-amber',
+  TIMETABLE_GENERATE:'badge-blue',TIMETABLE_PUBLISH:'badge-green',TIMETABLE_DELETE:'badge-red',
+  USER_CREATE:'badge-blue',USER_DELETE:'badge-red',USER_UPDATE:'badge-grey',USER_DEACTIVATE:'badge-red',
+  MFA_ENABLED:'badge-green',
+};
+
+async function init(){renderSidebar();const user=await requireAuth('admin');if(!user)return;applyRoleNav(user.role);document.getElementById('app').style.display='flex';await load();}
+
+async function load(){
+  const action=document.getElementById('filter-action').value.trim();
+  const qs=`?limit=${LIMIT}&skip=${skip}${action?`&action=${encodeURIComponent(action)}`:''}`;
+  try{
+    const d=await API.get('/audit'+qs);
+    renderLogs(d.logs);
+    renderPagination(d.total);
+  }catch(err){Toast.error(err.message);}
+}
+
+function renderLogs(logs){
+  const tbody=document.getElementById('tbody');
+  if(!logs.length){tbody.innerHTML='<tr><td colspan="5" class="table-empty">No log entries found.</td></tr>';return;}
+  tbody.innerHTML=logs.map(l=>{
+    const colorClass=ACTION_COLORS[l.action]||'badge-grey';
+    return `<tr>
+      <td style="font-family:var(--font-mono);font-size:.78rem;white-space:nowrap">${new Date(l.createdAt).toLocaleString()}</td>
+      <td>
+        <div style="font-weight:600;font-size:.85rem">${l.user?.name||'System'}</div>
+        <div class="text-muted" style="font-size:.75rem">${l.user?.email||''}</div>
+      </td>
+      <td><span class="badge ${colorClass}">${l.action}</span></td>
+      <td class="text-muted" style="font-size:.82rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.detail||'–'}</td>
+      <td style="font-family:var(--font-mono);font-size:.78rem;color:var(--text-secondary)">${l.ip||'–'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderPagination(total){
+  const el=document.getElementById('pagination');
+  const page=Math.floor(skip/LIMIT)+1;
+  const pages=Math.ceil(total/LIMIT)||1;
+  el.innerHTML=`
+    <span>Showing ${skip+1}–${Math.min(skip+LIMIT,total)} of ${total}</span>
+    <div style="display:flex;gap:.35rem">
+      <button class="btn btn-ghost btn-sm" ${skip===0?'disabled':''} onclick="prevPage()">← Prev</button>
+      <span style="padding:.35rem .5rem">Page ${page} / ${pages}</span>
+      <button class="btn btn-ghost btn-sm" ${skip+LIMIT>=total?'disabled':''} onclick="nextPage()">Next →</button>
+    </div>`;
+}
+
+function prevPage(){if(skip>0){skip=Math.max(0,skip-LIMIT);load();}}
+function nextPage(){skip+=LIMIT;load();}
+init();
+</script>
+</body>
+</html>

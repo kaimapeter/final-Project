@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Lecturers – TimetableIQ</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title">Lecturers</span>
+      <div class="topbar-actions">
+        <input class="form-input" id="search" placeholder="Search lecturers…" style="width:200px" oninput="filterTable()"/>
+        <button class="btn btn-primary btn-sm nav-ac" onclick="openCreate()">+ Add Lecturer</button>
+      </div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Department</th><th>Qualifications</th><th>Preferences</th><th></th></tr>
+            </thead>
+            <tbody id="tbody"><tr><td colspan="6" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Form Modal -->
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add Lecturer</span>
+      <button class="modal-close" onclick="Modal.close('modal-form')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input class="form-input" id="f-name" placeholder="Dr. Jane Smith"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email *</label>
+        <input class="form-input" id="f-email" type="email" placeholder="j.smith@uni.edu"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Department *</label>
+      <select class="form-select" id="f-dept"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Qualifications <span class="text-muted">(comma-separated)</span></label>
+      <input class="form-input" id="f-quals" placeholder="PhD Computer Science, MSc Mathematics"/>
+    </div>
+    <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;margin-bottom:1rem">
+      <div style="font-size:.8rem;font-weight:600;color:var(--text-secondary);margin-bottom:.75rem">PREFERENCES</div>
+      <div class="form-row">
+        <div class="form-group" style="margin-bottom:0">
+          <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.88rem">
+            <input type="checkbox" id="f-noearly" style="width:auto"/>
+            Avoid early morning (8 AM)
+          </label>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label" style="margin-bottom:.3rem">Max hours/day</label>
+          <input class="form-input" id="f-maxhours" type="number" min="1" max="10" value="6"/>
+        </div>
+      </div>
+    </div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button>
+      <button class="btn btn-primary" id="btn-save" onclick="saveLecturer()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal-backdrop" id="modal-delete">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <span class="modal-title">Delete Lecturer</span>
+      <button class="modal-close" onclick="Modal.close('modal-delete')">✕</button>
+    </div>
+    <p style="font-size:.9rem;color:var(--text-secondary)">Delete <strong id="del-name"></strong>? This cannot be undone.</p>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-delete')">Cancel</button>
+      <button class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/sidebar.js"></script>
+<script>
+let lecturers = [], editId = null, deleteId = null;
+
+async function init() {
+  renderSidebar();
+  const user = await requireAuth();
+  if (!user) return;
+  applyRoleNav(user.role);
+  document.querySelectorAll('.nav-ac').forEach(el =>
+    el.style.display = ['admin','coordinator'].includes(user.role) ? '' : 'none');
+  document.getElementById('app').style.display = 'flex';
+
+  try {
+    const d = await API.get('/departments');
+    fillSelect(document.getElementById('f-dept'), d.departments);
+  } catch {}
+  await loadLecturers();
+}
+
+async function loadLecturers() {
+  try {
+    const d = await API.get('/lecturers');
+    lecturers = d.lecturers;
+    renderTable(lecturers);
+  } catch (err) { Toast.error(err.message); }
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('tbody');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No lecturers found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(l => `
+    <tr>
+      <td><strong>${l.name}</strong></td>
+      <td class="text-muted">${l.email}</td>
+      <td>${l.department?.name || '–'}</td>
+      <td style="font-size:.8rem;color:var(--text-secondary)">${(l.qualifications||[]).join(', ')||'–'}</td>
+      <td style="font-size:.78rem">
+        ${l.preferences?.noEarlyMornings ? '<span class="badge badge-amber">No 8AM</span>' : ''}
+        <span class="text-muted">Max ${l.preferences?.maxHoursPerDay||6}h/day</span>
+      </td>
+      <td style="display:flex;gap:.35rem">
+        <button class="btn btn-ghost btn-sm nav-ac" onclick="openEdit('${l._id}')">Edit</button>
+        <button class="btn btn-danger btn-sm nav-admin" onclick="openDelete('${l._id}','${l.name}')">Del</button>
+      </td>
+    </tr>`).join('');
+}
+
+function filterTable() {
+  const q = document.getElementById('search').value.toLowerCase();
+  renderTable(lecturers.filter(l =>
+    l.name.toLowerCase().includes(q) || l.email.toLowerCase().includes(q)
+  ));
+}
+
+function openCreate() {
+  editId = null;
+  document.getElementById('modal-title').textContent = 'Add Lecturer';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-email').value = '';
+  document.getElementById('f-quals').value = '';
+  document.getElementById('f-noearly').checked = false;
+  document.getElementById('f-maxhours').value = 6;
+  document.getElementById('form-error').textContent = '';
+  Modal.open('modal-form');
+}
+
+function openEdit(id) {
+  const l = lecturers.find(x => x._id === id);
+  if (!l) return;
+  editId = id;
+  document.getElementById('modal-title').textContent = 'Edit Lecturer';
+  document.getElementById('f-name').value = l.name;
+  document.getElementById('f-email').value = l.email;
+  document.getElementById('f-dept').value = l.department?._id || '';
+  document.getElementById('f-quals').value = (l.qualifications||[]).join(', ');
+  document.getElementById('f-noearly').checked = l.preferences?.noEarlyMornings || false;
+  document.getElementById('f-maxhours').value = l.preferences?.maxHoursPerDay || 6;
+  document.getElementById('form-error').textContent = '';
+  Modal.open('modal-form');
+}
+
+async function saveLecturer() {
+  const name  = document.getElementById('f-name').value.trim();
+  const email = document.getElementById('f-email').value.trim();
+  const dept  = document.getElementById('f-dept').value;
+  const errEl = document.getElementById('form-error');
+  errEl.textContent = '';
+  if (!name || !email || !dept) { errEl.textContent = 'Name, email, and department are required.'; return; }
+
+  const body = {
+    name, email,
+    department: dept,
+    qualifications: document.getElementById('f-quals').value.split(',').map(s=>s.trim()).filter(Boolean),
+    preferences: {
+      noEarlyMornings: document.getElementById('f-noearly').checked,
+      maxHoursPerDay: Number(document.getElementById('f-maxhours').value),
+    },
+  };
+
+  const btn = document.getElementById('btn-save');
+  btnLoading(btn, true);
+  try {
+    if (editId) {
+      await API.patch(`/lecturers/${editId}`, body);
+      Toast.success('Lecturer updated');
+    } else {
+      await API.post('/lecturers', body);
+      Toast.success('Lecturer created');
+    }
+    Modal.close('modal-form');
+    await loadLecturers();
+  } catch (err) {
+    errEl.textContent = err.data?.error || err.message;
+  } finally { btnLoading(btn, false); }
+}
+
+function openDelete(id, name) {
+  deleteId = id;
+  document.getElementById('del-name').textContent = name;
+  Modal.open('modal-delete');
+}
+
+document.getElementById('btn-confirm-delete').onclick = async () => {
+  try {
+    await API.delete(`/lecturers/${deleteId}`);
+    Toast.success('Lecturer deleted');
+    Modal.close('modal-delete');
+    await loadLecturers();
+  } catch (err) { Toast.error(err.message); }
+};
+
+init();
+</script>
+</body>
+</html>

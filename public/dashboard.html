@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard – TimetableIQ</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div class="layout" id="app" style="display:none">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">📅</div>
+      <div class="sidebar-logo-text">TimetableIQ</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Overview</div>
+        <div class="nav-item" data-page="dashboard.html" onclick="location.href='/dashboard.html'">
+          <span class="nav-item-icon">⊞</span> Dashboard
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Scheduling</div>
+        <div class="nav-item" data-page="timetables.html" onclick="location.href='/timetables.html'">
+          <span class="nav-item-icon">📋</span> Timetables
+        </div>
+        <div class="nav-item nav-admin nav-coord" data-page="generate.html" onclick="location.href='/generate.html'">
+          <span class="nav-item-icon">⚡</span> Generate
+        </div>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-label">Data</div>
+        <div class="nav-item" data-page="courses.html" onclick="location.href='/courses.html'">
+          <span class="nav-item-icon">📚</span> Courses
+        </div>
+        <div class="nav-item" data-page="lecturers.html" onclick="location.href='/lecturers.html'">
+          <span class="nav-item-icon">👤</span> Lecturers
+        </div>
+        <div class="nav-item" data-page="venues.html" onclick="location.href='/venues.html'">
+          <span class="nav-item-icon">🏛</span> Venues
+        </div>
+        <div class="nav-item" data-page="departments.html" onclick="location.href='/departments.html'">
+          <span class="nav-item-icon">🏢</span> Departments
+        </div>
+        <div class="nav-item" data-page="timeslots.html" onclick="location.href='/timeslots.html'">
+          <span class="nav-item-icon">🕐</span> Time Slots
+        </div>
+        <div class="nav-item" data-page="student-groups.html" onclick="location.href='/student-groups.html'">
+          <span class="nav-item-icon">👥</span> Student Groups
+        </div>
+        <div class="nav-item" data-page="sessions.html" onclick="location.href='/sessions.html'">
+          <span class="nav-item-icon">🗓</span> Academic Sessions
+        </div>
+      </div>
+      <div class="nav-section nav-admin">
+        <div class="nav-section-label">Administration</div>
+        <div class="nav-item" data-page="users.html" onclick="location.href='/users.html'">
+          <span class="nav-item-icon">🔐</span> User Accounts
+        </div>
+        <div class="nav-item" data-page="audit.html" onclick="location.href='/audit.html'">
+          <span class="nav-item-icon">📜</span> Audit Logs
+        </div>
+      </div>
+      <!-- Lecturer-only section -->
+      <div class="nav-section nav-lecturer">
+        <div class="nav-section-label">My Profile</div>
+        <div class="nav-item" data-page="my-profile.html" onclick="location.href='/my-profile.html'">
+          <span class="nav-item-icon">✏️</span> My Availability
+        </div>
+      </div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="sidebar-user-avatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebar-user-name">Loading…</div>
+        <div class="user-role" id="sidebar-user-role"></div>
+      </div>
+      <button class="btn-logout" id="btn-logout" title="Logout">⏻</button>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title">Dashboard</span>
+      <div class="topbar-actions">
+        <span id="topbar-session-label" class="text-muted" style="font-size:.82rem"></span>
+      </div>
+    </div>
+    <div class="page-content fade-in">
+
+      <!-- Stats -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-label">Courses</div><div class="stat-value blue" id="stat-courses">–</div></div>
+        <div class="stat-card"><div class="stat-icon">👤</div><div class="stat-label">Lecturers</div><div class="stat-value accent" id="stat-lecturers">–</div></div>
+        <div class="stat-card"><div class="stat-icon">🏛</div><div class="stat-label">Venues</div><div class="stat-value green" id="stat-venues">–</div></div>
+        <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-label">Timetables</div><div class="stat-value" id="stat-timetables">–</div></div>
+      </div>
+
+      <div class="grid-2" style="gap:1.25rem">
+        <!-- Recent timetables -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Recent Timetables</span>
+            <a href="/timetables.html" class="btn btn-ghost btn-sm">View all</a>
+          </div>
+          <div id="recent-tt-list"><div class="spinner"></div></div>
+        </div>
+
+        <!-- Quick actions -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">Quick Actions</span></div>
+          <div style="display:flex;flex-direction:column;gap:.75rem" id="quick-actions">
+            <a href="/generate.html"    class="btn btn-primary nav-admin nav-coord">⚡ Generate Timetable</a>
+            <a href="/courses.html"     class="btn btn-secondary">📚 Manage Courses</a>
+            <a href="/lecturers.html"   class="btn btn-secondary">👤 Manage Lecturers</a>
+            <a href="/venues.html"      class="btn btn-secondary">🏛 Manage Venues</a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+(async () => {
+  const user = await requireAuth();
+  if (!user) return;
+
+  // Show/hide role-specific nav items
+  document.querySelectorAll('.nav-admin').forEach(el => {
+    el.style.display = user.role === 'admin' ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-coord').forEach(el => {
+    el.style.display = ['admin','coordinator'].includes(user.role) ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-lecturer').forEach(el => {
+    el.style.display = user.role === 'lecturer' ? '' : 'none';
+  });
+
+  document.getElementById('app').style.display = 'flex';
+
+  // Load stats in parallel
+  const [courses, lecturers, venues, timetables] = await Promise.allSettled([
+    API.get('/courses'),
+    API.get('/lecturers'),
+    API.get('/venues'),
+    API.get('/timetables'),
+  ]);
+
+  const val = r => r.status === 'fulfilled' ? r.value : {};
+  document.getElementById('stat-courses').textContent    = val(courses).courses?.length    ?? '–';
+  document.getElementById('stat-lecturers').textContent  = val(lecturers).lecturers?.length ?? '–';
+  document.getElementById('stat-venues').textContent     = val(venues).venues?.length       ?? '–';
+  document.getElementById('stat-timetables').textContent = val(timetables).timetables?.length ?? '–';
+
+  // Recent timetables list
+  const ttList = val(timetables).timetables?.slice(0, 5) || [];
+  const listEl = document.getElementById('recent-tt-list');
+  if (!ttList.length) {
+    listEl.innerHTML = '<p class="text-muted" style="font-size:.85rem">No timetables yet.</p>';
+  } else {
+    listEl.innerHTML = ttList.map(tt => `
+      <div class="flex-between" style="padding:.5rem 0;border-bottom:1px solid var(--border)">
+        <div>
+          <div style="font-weight:600;font-size:.88rem">${tt.session?.name || 'Session'}</div>
+          <div class="text-muted" style="font-size:.78rem">
+            ${tt.department?.name || 'Institution-wide'} · v${tt.version} · Score: ${tt.fitnessScore}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.5rem">
+          ${tt.isPublished ? '<span class="badge badge-green">Published</span>' : '<span class="badge badge-grey">Draft</span>'}
+          <a href="/timetables.html?id=${tt._id}" class="btn btn-ghost btn-sm btn-icon">→</a>
+        </div>
+      </div>`).join('');
+  }
+})();
+</script>
+</body>
+</html>

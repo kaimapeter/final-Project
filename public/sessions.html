@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Academic Sessions – TimetableIQ</title><link rel="stylesheet" href="/css/style.css"/></head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title">Academic Sessions</span>
+      <div class="topbar-actions"><button class="btn btn-primary btn-sm nav-admin" onclick="openCreate()">+ Add Session</button></div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Start</th><th>End</th><th>Status</th><th></th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="5" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header"><span class="modal-title" id="modal-title">Add Session</span><button class="modal-close" onclick="Modal.close('modal-form')">✕</button></div>
+    <div class="form-group"><label class="form-label">Session Name *</label><input class="form-input" id="f-name" placeholder="2024/2025 Semester 1"/></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Start Date</label><input class="form-input" id="f-start" type="date"/></div>
+      <div class="form-group"><label class="form-label">End Date</label><input class="form-input" id="f-end" type="date"/></div>
+    </div>
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.88rem">
+        <input type="checkbox" id="f-active" style="width:auto"/> Mark as Active Session
+      </label>
+    </div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button><button class="btn btn-primary" id="btn-save" onclick="save()">Save</button></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="modal-delete"><div class="modal" style="max-width:360px"><div class="modal-header"><span class="modal-title">Delete Session</span><button class="modal-close" onclick="Modal.close('modal-delete')">✕</button></div><p style="font-size:.9rem;color:var(--text-secondary)">Delete <strong id="del-name"></strong>?</p><div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-delete')">Cancel</button><button class="btn btn-danger" id="btn-confirm-delete">Delete</button></div></div></div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let items=[],editId=null,deleteId=null;
+async function init(){renderSidebar();const user=await requireAuth();if(!user)return;applyRoleNav(user.role);document.querySelectorAll('.nav-admin').forEach(el=>el.style.display=user.role==='admin'?'':'none');document.getElementById('app').style.display='flex';await load();}
+async function load(){try{const d=await API.get('/sessions');items=d.academicSessions;render();}catch(err){Toast.error(err.message);}}
+function render(){const tbody=document.getElementById('tbody');if(!items.length){tbody.innerHTML='<tr><td colspan="5" class="table-empty">No sessions yet.</td></tr>';return;}tbody.innerHTML=items.map(s=>`<tr><td><strong>${s.name}</strong></td><td class="text-muted">${fmtDate(s.startDate)}</td><td class="text-muted">${fmtDate(s.endDate)}</td><td>${s.isActive?'<span class="badge badge-green">Active</span>':'<span class="badge badge-grey">Inactive</span>'}</td><td style="display:flex;gap:.35rem"><button class="btn btn-ghost btn-sm nav-admin" onclick="openEdit('${s._id}')">Edit</button><button class="btn btn-danger btn-sm nav-admin" onclick="openDelete('${s._id}','${s.name}')">Del</button></td></tr>`).join('');}
+function openCreate(){editId=null;document.getElementById('modal-title').textContent='Add Session';document.getElementById('f-name').value='';document.getElementById('f-start').value='';document.getElementById('f-end').value='';document.getElementById('f-active').checked=true;document.getElementById('form-error').textContent='';Modal.open('modal-form');}
+function openEdit(id){const s=items.find(x=>x._id===id);if(!s)return;editId=id;document.getElementById('modal-title').textContent='Edit Session';document.getElementById('f-name').value=s.name;document.getElementById('f-start').value=s.startDate?s.startDate.slice(0,10):'';document.getElementById('f-end').value=s.endDate?s.endDate.slice(0,10):'';document.getElementById('f-active').checked=s.isActive;document.getElementById('form-error').textContent='';Modal.open('modal-form');}
+async function save(){const name=document.getElementById('f-name').value.trim(),errEl=document.getElementById('form-error');errEl.textContent='';if(!name){errEl.textContent='Name required.';return;}const body={name,isActive:document.getElementById('f-active').checked};const s=document.getElementById('f-start').value;const e=document.getElementById('f-end').value;if(s)body.startDate=s;if(e)body.endDate=e;const btn=document.getElementById('btn-save');btnLoading(btn,true);try{if(editId){await API.patch(`/sessions/${editId}`,body);Toast.success('Updated');}else{await API.post('/sessions',body);Toast.success('Created');}Modal.close('modal-form');await load();}catch(err){errEl.textContent=err.data?.error||err.message;}finally{btnLoading(btn,false);}}
+function openDelete(id,name){deleteId=id;document.getElementById('del-name').textContent=name;Modal.open('modal-delete');}
+document.getElementById('btn-confirm-delete').onclick=async()=>{try{await API.delete(`/sessions/${deleteId}`);Toast.success('Deleted');Modal.close('modal-delete');await load();}catch(err){Toast.error(err.message);}};
+init();
+</script>
+</body>
+</html>

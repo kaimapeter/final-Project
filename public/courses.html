@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Courses – TimetableIQ</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title">Courses</span>
+      <div class="topbar-actions">
+        <input class="form-input" id="search" placeholder="Search courses…" style="width:220px" oninput="filterTable()"/>
+        <button class="btn btn-primary btn-sm nav-ac" onclick="openCreate()">+ Add Course</button>
+      </div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Code</th><th>Title</th><th>Type</th><th>Credits</th>
+                <th>Department</th><th>Lecturer</th><th>Group</th><th>Students</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="tbody"><tr><td colspan="9" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create/Edit Modal -->
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add Course</span>
+      <button class="modal-close" onclick="Modal.close('modal-form')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Course Code *</label>
+        <input class="form-input" id="f-code" placeholder="CS101"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Credits</label>
+        <input class="form-input" id="f-credits" type="number" min="1" max="6" value="3"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Title *</label>
+      <input class="form-input" id="f-title" placeholder="Introduction to Computer Science"/>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Type *</label>
+        <select class="form-select" id="f-type">
+          <option value="theory">Theory</option>
+          <option value="practical">Practical</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Expected Students</label>
+        <input class="form-input" id="f-students" type="number" min="1" value="30"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Department *</label>
+      <select class="form-select" id="f-dept"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Lecturer *</label>
+      <select class="form-select" id="f-lecturer"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Student Group *</label>
+      <select class="form-select" id="f-group"></select>
+    </div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button>
+      <button class="btn btn-primary" id="btn-save" onclick="saveCourse()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div class="modal-backdrop" id="modal-delete">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <span class="modal-title">Delete Course</span>
+      <button class="modal-close" onclick="Modal.close('modal-delete')">✕</button>
+    </div>
+    <p style="font-size:.9rem;color:var(--text-secondary)">
+      Are you sure you want to delete <strong id="del-name"></strong>? This cannot be undone.
+    </p>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('modal-delete')">Cancel</button>
+      <button class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/sidebar.js"></script>
+<script>
+let courses = [], editId = null;
+
+async function init() {
+  renderSidebar();
+  const user = await requireAuth();
+  if (!user) return;
+  applyRoleNav(user.role);
+  document.querySelectorAll('.nav-ac').forEach(el =>
+    el.style.display = ['admin','coordinator'].includes(user.role) ? '' : 'none');
+  document.getElementById('app').style.display = 'flex';
+  await loadDropdowns();
+  await loadCourses();
+}
+
+async function loadDropdowns() {
+  const [dRes, lRes, gRes] = await Promise.allSettled([
+    API.get('/departments'),
+    API.get('/lecturers'),
+    API.get('/student-groups'),
+  ]);
+  if (dRes.status === 'fulfilled') fillSelect(document.getElementById('f-dept'), dRes.value.departments);
+  if (lRes.status === 'fulfilled') fillSelect(document.getElementById('f-lecturer'), lRes.value.lecturers);
+  if (gRes.status === 'fulfilled') fillSelect(document.getElementById('f-group'), gRes.value.studentGroups);
+}
+
+async function loadCourses() {
+  try {
+    const d = await API.get('/courses');
+    courses = d.courses;
+    renderTable(courses);
+  } catch (err) { Toast.error(err.message); }
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('tbody');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="table-empty">No courses found. Add your first course.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(c => `
+    <tr>
+      <td><span style="font-family:var(--font-mono);font-weight:600">${c.code}</span></td>
+      <td>${c.title}</td>
+      <td><span class="badge ${c.type==='practical'?'badge-green':'badge-blue'}">${c.type}</span></td>
+      <td>${c.credits}</td>
+      <td>${c.department?.name || '–'}</td>
+      <td>${c.lecturer?.name || '–'}</td>
+      <td>${c.studentGroup?.name || '–'}</td>
+      <td>${c.expectedStudents}</td>
+      <td style="display:flex;gap:.35rem">
+        <button class="btn btn-ghost btn-sm nav-ac" onclick="openEdit('${c._id}')">Edit</button>
+        <button class="btn btn-danger btn-sm nav-ac" onclick="openDelete('${c._id}','${c.code}')">Del</button>
+      </td>
+    </tr>`).join('');
+
+  // Hide action buttons for lecturers
+  const user = Auth.user;
+  if (user?.role === 'lecturer') {
+    document.querySelectorAll('.nav-ac').forEach(el => el.style.display = 'none');
+  }
+}
+
+function filterTable() {
+  const q = document.getElementById('search').value.toLowerCase();
+  renderTable(courses.filter(c =>
+    c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
+  ));
+}
+
+function openCreate() {
+  editId = null;
+  document.getElementById('modal-title').textContent = 'Add Course';
+  ['f-code','f-title','f-credits','f-students'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = id === 'f-credits' ? '3' : id === 'f-students' ? '30' : '';
+  });
+  document.getElementById('f-type').value = 'theory';
+  document.getElementById('form-error').textContent = '';
+  Modal.open('modal-form');
+}
+
+function openEdit(id) {
+  const c = courses.find(x => x._id === id);
+  if (!c) return;
+  editId = id;
+  document.getElementById('modal-title').textContent = 'Edit Course';
+  document.getElementById('f-code').value = c.code;
+  document.getElementById('f-title').value = c.title;
+  document.getElementById('f-credits').value = c.credits;
+  document.getElementById('f-type').value = c.type;
+  document.getElementById('f-students').value = c.expectedStudents;
+  document.getElementById('f-dept').value = c.department?._id || '';
+  document.getElementById('f-lecturer').value = c.lecturer?._id || '';
+  document.getElementById('f-group').value = c.studentGroup?._id || '';
+  document.getElementById('form-error').textContent = '';
+  Modal.open('modal-form');
+}
+
+async function saveCourse() {
+  const body = {
+    code: document.getElementById('f-code').value.trim(),
+    title: document.getElementById('f-title').value.trim(),
+    credits: Number(document.getElementById('f-credits').value),
+    type: document.getElementById('f-type').value,
+    expectedStudents: Number(document.getElementById('f-students').value),
+    department: document.getElementById('f-dept').value,
+    lecturer: document.getElementById('f-lecturer').value,
+    studentGroup: document.getElementById('f-group').value,
+  };
+  const errEl = document.getElementById('form-error');
+  errEl.textContent = '';
+  if (!body.code || !body.title || !body.department || !body.lecturer || !body.studentGroup) {
+    errEl.textContent = 'Please fill all required fields.'; return;
+  }
+  const btn = document.getElementById('btn-save');
+  btnLoading(btn, true);
+  try {
+    if (editId) {
+      await API.patch(`/courses/${editId}`, body);
+      Toast.success('Course updated');
+    } else {
+      await API.post('/courses', body);
+      Toast.success('Course created');
+    }
+    Modal.close('modal-form');
+    await loadCourses();
+  } catch (err) {
+    errEl.textContent = err.data?.error || err.message;
+  } finally { btnLoading(btn, false); }
+}
+
+let deleteId = null;
+function openDelete(id, code) {
+  deleteId = id;
+  document.getElementById('del-name').textContent = code;
+  Modal.open('modal-delete');
+}
+document.getElementById('btn-confirm-delete').onclick = async () => {
+  try {
+    await API.delete(`/courses/${deleteId}`);
+    Toast.success('Course deleted');
+    Modal.close('modal-delete');
+    await loadCourses();
+  } catch (err) { Toast.error(err.message); }
+};
+
+init();
+</script>
+</body>
+</html>

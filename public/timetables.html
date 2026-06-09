@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timetables – TimetableIQ</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+<div class="layout" id="app" style="display:none">
+
+  <!-- Sidebar (same across all pages) -->
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon">📅</div><div class="sidebar-logo-text">TimetableIQ</div></div>
+    <nav class="sidebar-nav">
+      <div class="nav-section"><div class="nav-section-label">Overview</div>
+        <div class="nav-item" data-page="dashboard.html" onclick="location.href='/dashboard.html'"><span class="nav-item-icon">⊞</span> Dashboard</div>
+      </div>
+      <div class="nav-section"><div class="nav-section-label">Scheduling</div>
+        <div class="nav-item" data-page="timetables.html" onclick="location.href='/timetables.html'"><span class="nav-item-icon">📋</span> Timetables</div>
+        <div class="nav-item nav-admin nav-coord" data-page="generate.html" onclick="location.href='/generate.html'"><span class="nav-item-icon">⚡</span> Generate</div>
+      </div>
+      <div class="nav-section"><div class="nav-section-label">Data</div>
+        <div class="nav-item" data-page="courses.html" onclick="location.href='/courses.html'"><span class="nav-item-icon">📚</span> Courses</div>
+        <div class="nav-item" data-page="lecturers.html" onclick="location.href='/lecturers.html'"><span class="nav-item-icon">👤</span> Lecturers</div>
+        <div class="nav-item" data-page="venues.html" onclick="location.href='/venues.html'"><span class="nav-item-icon">🏛</span> Venues</div>
+        <div class="nav-item" data-page="departments.html" onclick="location.href='/departments.html'"><span class="nav-item-icon">🏢</span> Departments</div>
+        <div class="nav-item" data-page="timeslots.html" onclick="location.href='/timeslots.html'"><span class="nav-item-icon">🕐</span> Time Slots</div>
+        <div class="nav-item" data-page="student-groups.html" onclick="location.href='/student-groups.html'"><span class="nav-item-icon">👥</span> Student Groups</div>
+        <div class="nav-item" data-page="sessions.html" onclick="location.href='/sessions.html'"><span class="nav-item-icon">🗓</span> Academic Sessions</div>
+      </div>
+      <div class="nav-section nav-admin"><div class="nav-section-label">Administration</div>
+        <div class="nav-item" data-page="users.html" onclick="location.href='/users.html'"><span class="nav-item-icon">🔐</span> User Accounts</div>
+        <div class="nav-item" data-page="audit.html" onclick="location.href='/audit.html'"><span class="nav-item-icon">📜</span> Audit Logs</div>
+      </div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="sidebar-user-avatar">?</div>
+      <div class="user-info"><div class="user-name" id="sidebar-user-name">Loading…</div><div class="user-role" id="sidebar-user-role"></div></div>
+      <button class="btn-logout" id="btn-logout" title="Logout">⏻</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title">Timetables</span>
+      <div class="topbar-actions">
+        <a href="/generate.html" class="btn btn-primary btn-sm nav-admin nav-coord">⚡ Generate New</a>
+      </div>
+    </div>
+    <div class="page-content fade-in">
+
+      <!-- List view -->
+      <div id="list-view">
+        <div class="card mb-2">
+          <div class="card-header">
+            <span class="card-title">All Timetables</span>
+            <div style="display:flex;gap:.5rem">
+              <select class="form-select" id="filter-session" style="width:200px"><option value="">All Sessions</option></select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Session</th><th>Department</th><th>Version</th>
+                  <th>Fitness</th><th>Entries</th><th>Status</th><th>Created</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="tt-tbody"><tr><td colspan="8" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail / Grid view -->
+      <div id="detail-view" class="hidden">
+        <div class="flex-between mb-2" style="flex-wrap:wrap;gap:.75rem">
+          <div>
+            <button class="btn btn-ghost btn-sm" onclick="showList()">← Back</button>
+            <span id="detail-title" style="font-weight:700;font-size:1.05rem;margin-left:.5rem"></span>
+          </div>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button class="btn btn-secondary btn-sm" onclick="loadReport()">📊 Report</button>
+            <button class="btn btn-primary btn-sm nav-admin" id="btn-publish">Publish</button>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs" id="detail-tabs">
+          <button class="tab-btn active" data-tab="tab-grid">Weekly Grid</button>
+          <button class="tab-btn" data-tab="tab-lecturer">By Lecturer</button>
+          <button class="tab-btn" data-tab="tab-venue">By Venue</button>
+          <button class="tab-btn" data-tab="tab-report">Report</button>
+        </div>
+        <div class="tab-panel active" id="tab-grid">
+          <div class="card"><div class="timetable-grid"><table class="tt-table" id="grid-table"></table></div></div>
+        </div>
+        <div class="tab-panel" id="tab-lecturer">
+          <div class="card" id="lecturer-view"></div>
+        </div>
+        <div class="tab-panel" id="tab-venue">
+          <div class="card" id="venue-view"></div>
+        </div>
+        <div class="tab-panel" id="tab-report">
+          <div class="card" id="report-view"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let currentTT = null;
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
+
+async function init() {
+  const user = await requireAuth();
+  if (!user) return;
+  // role-based nav visibility
+  document.querySelectorAll('.nav-admin').forEach(el => el.style.display = user.role === 'admin' ? '' : 'none');
+  document.querySelectorAll('.nav-coord').forEach(el => el.style.display = ['admin','coordinator'].includes(user.role) ? '' : 'none');
+  document.getElementById('app').style.display = 'flex';
+
+  initTabs(document.getElementById('detail-tabs'));
+  await loadList();
+
+  // Check if a specific timetable was requested via query param
+  const params = new URLSearchParams(location.search);
+  if (params.get('id')) showDetail(params.get('id'));
+}
+
+async function loadList() {
+  // load sessions for filter
+  try {
+    const d = await API.get('/sessions');
+    const sel = document.getElementById('filter-session');
+    d.academicSessions.forEach(s => {
+      sel.innerHTML += `<option value="${s._id}">${s.name}</option>`;
+    });
+  } catch {}
+
+  try {
+    const d = await API.get('/timetables');
+    renderList(d.timetables);
+  } catch (err) {
+    Toast.error(err.message);
+  }
+}
+
+function renderList(timetables) {
+  const tbody = document.getElementById('tt-tbody');
+  if (!timetables.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="table-empty">No timetables found. <a href="/generate.html">Generate one →</a></td></tr>';
+    return;
+  }
+  tbody.innerHTML = timetables.map(tt => `
+    <tr>
+      <td><strong>${tt.session?.name || '–'}</strong></td>
+      <td>${tt.department?.name || '<span class="text-muted">Institution-wide</span>'}</td>
+      <td><span class="badge badge-grey">v${tt.version}</span></td>
+      <td>
+        <div style="min-width:90px">
+          <div style="font-family:var(--font-mono);font-size:.82rem">${tt.fitnessScore}</div>
+          <div class="score-bar"><div class="score-fill" style="width:${Math.min(tt.fitnessScore,100)}%"></div></div>
+        </div>
+      </td>
+      <td>${tt.entryCount ?? '–'}</td>
+      <td>${tt.isPublished ? '<span class="badge badge-green">Published</span>' : '<span class="badge badge-grey">Draft</span>'}</td>
+      <td class="text-muted" style="font-size:.8rem">${fmtDate(tt.createdAt)}</td>
+      <td style="display:flex;gap:.4rem">
+        <button class="btn btn-secondary btn-sm" onclick="showDetail('${tt._id}')">View</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function showDetail(id) {
+  document.getElementById('list-view').classList.add('hidden');
+  document.getElementById('detail-view').classList.remove('hidden');
+  document.getElementById('grid-table').innerHTML = '<tr><td><div class="spinner"></div></td></tr>';
+
+  try {
+    const d = await API.get(`/timetables/${id}`);
+    currentTT = d.timetable;
+    document.getElementById('detail-title').textContent =
+      `${currentTT.session?.name} · ${currentTT.department?.name || 'Institution-wide'} · v${currentTT.version}`;
+
+    renderGrid(currentTT.entries);
+    renderLecturerView(currentTT.entries);
+    renderVenueView(currentTT.entries);
+
+    const pubBtn = document.getElementById('btn-publish');
+    if (currentTT.isPublished) {
+      pubBtn.textContent = '✓ Published';
+      pubBtn.disabled = true;
+    } else {
+      pubBtn.onclick = () => publishTT(id);
+    }
+  } catch (err) {
+    Toast.error(err.message);
+  }
+}
+
+function renderGrid(entries) {
+  // Get all unique slots and group by day
+  const slotMap = {};
+  entries.forEach(e => {
+    const s = e.timeSlot;
+    if (!slotMap[s._id]) slotMap[s._id] = s;
+  });
+  const slots = Object.values(slotMap).sort((a, b) => a.order - b.order || DAYS.indexOf(a.day) - DAYS.indexOf(b.day));
+  const uniqueTimes = [...new Set(slots.map(s => `${s.startTime}-${s.endTime}`))].sort();
+
+  let html = '<thead><tr><th>Time</th>' + DAYS.map(d => `<th>${d}</th>`).join('') + '</tr></thead><tbody>';
+
+  uniqueTimes.forEach(time => {
+    const [start, end] = time.split('-');
+    html += `<tr><td class="tt-slot-label">${start}<br><span style="color:var(--text-muted)">${end}</span></td>`;
+    DAYS.forEach(day => {
+      const cellEntries = entries.filter(e => e.timeSlot?.day === day && e.timeSlot?.startTime === start);
+      html += '<td>';
+      cellEntries.forEach(e => {
+        html += `<div class="tt-entry ${e.course?.type === 'practical' ? 'practical' : ''}" title="${e.course?.title}">
+          <div class="tt-entry-code">${e.course?.code || ''}</div>
+          <div class="tt-entry-info">${e.lecturer?.name?.split(' ')[0] || ''} · ${e.venue?.name || ''}</div>
+          <div class="tt-entry-info" style="font-size:.7rem">${e.studentGroup?.name || ''}</div>
+        </div>`;
+      });
+      html += '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  document.getElementById('grid-table').innerHTML = html;
+}
+
+function renderLecturerView(entries) {
+  const byLec = {};
+  entries.forEach(e => {
+    const key = e.lecturer?._id || e.lecturer;
+    if (!byLec[key]) byLec[key] = { name: e.lecturer?.name || key, entries: [] };
+    byLec[key].entries.push(e);
+  });
+  let html = '';
+  Object.values(byLec).forEach(lec => {
+    html += `<div style="margin-bottom:1.25rem">
+      <div style="font-weight:700;margin-bottom:.5rem">${lec.name}
+        <span class="badge badge-grey" style="margin-left:.5rem">${lec.entries.length} classes</span>
+      </div>`;
+    lec.entries.forEach(e => {
+      html += `<div class="flex-between" style="padding:.4rem .6rem;background:var(--bg-elevated);border-radius:var(--radius-sm);margin-bottom:.25rem;font-size:.82rem">
+        <span><strong>${e.course?.code}</strong> – ${e.course?.title}</span>
+        <span class="text-muted">${e.timeSlot?.day} ${e.timeSlot?.startTime} · ${e.venue?.name}</span>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  document.getElementById('lecturer-view').innerHTML = html || '<p class="text-muted">No data</p>';
+}
+
+function renderVenueView(entries) {
+  const byVenue = {};
+  entries.forEach(e => {
+    const key = e.venue?._id || e.venue;
+    if (!byVenue[key]) byVenue[key] = { name: e.venue?.name || key, cap: e.venue?.capacity, entries: [] };
+    byVenue[key].entries.push(e);
+  });
+  let html = '';
+  Object.values(byVenue).forEach(v => {
+    const util = Math.round((v.entries.length / 25) * 100); // rough %
+    html += `<div style="margin-bottom:1.25rem">
+      <div style="font-weight:700;margin-bottom:.35rem">${v.name}
+        <span class="badge badge-grey" style="margin-left:.5rem">cap: ${v.cap}</span>
+        <span class="badge badge-blue" style="margin-left:.3rem">${v.entries.length} bookings</span>
+      </div>`;
+    v.entries.forEach(e => {
+      html += `<div class="flex-between" style="padding:.4rem .6rem;background:var(--bg-elevated);border-radius:var(--radius-sm);margin-bottom:.25rem;font-size:.82rem">
+        <span><strong>${e.course?.code}</strong> – ${e.studentGroup?.name}</span>
+        <span class="text-muted">${e.timeSlot?.day} ${e.timeSlot?.startTime}</span>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  document.getElementById('venue-view').innerHTML = html || '<p class="text-muted">No data</p>';
+}
+
+async function loadReport() {
+  if (!currentTT) return;
+  try {
+    const d = await API.get(`/timetables/${currentTT._id}/report`);
+    let html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
+      <div><h4 style="margin-bottom:.75rem">Lecturer Workload</h4>`;
+    Object.entries(d.lecturerWorkload).forEach(([name, count]) => {
+      html += `<div class="flex-between" style="padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.85rem">
+        <span>${name}</span><span class="badge badge-blue">${count} classes</span></div>`;
+    });
+    html += `</div><div><h4 style="margin-bottom:.75rem">Venue Usage</h4>`;
+    Object.entries(d.venueUsage).forEach(([name, v]) => {
+      html += `<div class="flex-between" style="padding:.4rem 0;border-bottom:1px solid var(--border);font-size:.85rem">
+        <span>${name}</span><span class="badge badge-green">${v.count} bookings</span></div>`;
+    });
+    html += `</div></div>
+      <div style="margin-top:1.25rem;padding:.75rem;background:var(--bg-elevated);border-radius:var(--radius-sm)">
+        <span style="font-size:.85rem">📊 Fitness score: <strong>${d.fitnessScore}</strong> · 
+        Scheduled: <strong>${d.totalEntries}</strong> · Unscheduled: <strong style="color:var(--red)">${d.unscheduled}</strong></span>
+      </div>`;
+    document.getElementById('report-view').innerHTML = html;
+    document.querySelector('[data-tab="tab-report"]').click();
+  } catch (err) { Toast.error(err.message); }
+}
+
+async function publishTT(id) {
+  try {
+    await API.patch(`/timetables/${id}/publish`);
+    Toast.success('Timetable published!');
+    document.getElementById('btn-publish').textContent = '✓ Published';
+    document.getElementById('btn-publish').disabled = true;
+  } catch (err) { Toast.error(err.message); }
+}
+
+function showList() {
+  document.getElementById('detail-view').classList.add('hidden');
+  document.getElementById('list-view').classList.remove('hidden');
+  history.replaceState({}, '', '/timetables.html');
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Student Groups – TimetableIQ</title><link rel="stylesheet" href="/css/style.css"/></head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title">Student Groups</span>
+      <div class="topbar-actions"><button class="btn btn-primary btn-sm nav-ac" onclick="openCreate()">+ Add Group</button></div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Department</th><th>Size</th><th></th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="4" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><span class="modal-title" id="modal-title">Add Group</span><button class="modal-close" onclick="Modal.close('modal-form')">✕</button></div>
+    <div class="form-group"><label class="form-label">Group Name *</label><input class="form-input" id="f-name" placeholder="CS Level 200 A"/></div>
+    <div class="form-group"><label class="form-label">Department *</label><select class="form-select" id="f-dept"></select></div>
+    <div class="form-group"><label class="form-label">Size</label><input class="form-input" id="f-size" type="number" min="1" value="30"/></div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button><button class="btn btn-primary" id="btn-save" onclick="save()">Save</button></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="modal-delete"><div class="modal" style="max-width:360px"><div class="modal-header"><span class="modal-title">Delete Group</span><button class="modal-close" onclick="Modal.close('modal-delete')">✕</button></div><p style="font-size:.9rem;color:var(--text-secondary)">Delete <strong id="del-name"></strong>?</p><div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-delete')">Cancel</button><button class="btn btn-danger" id="btn-confirm-delete">Delete</button></div></div></div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let items=[],editId=null,deleteId=null;
+async function init(){renderSidebar();const user=await requireAuth();if(!user)return;applyRoleNav(user.role);document.querySelectorAll('.nav-ac').forEach(el=>el.style.display=['admin','coordinator'].includes(user.role)?'':'none');document.getElementById('app').style.display='flex';try{const d=await API.get('/departments');fillSelect(document.getElementById('f-dept'),d.departments);}catch{}await load();}
+async function load(){try{const d=await API.get('/student-groups');items=d.studentGroups;render();}catch(err){Toast.error(err.message);}}
+function render(){const tbody=document.getElementById('tbody');if(!items.length){tbody.innerHTML='<tr><td colspan="4" class="table-empty">No student groups yet.</td></tr>';return;}tbody.innerHTML=items.map(g=>`<tr><td><strong>${g.name}</strong></td><td>${g.department?.name||'–'}</td><td>${g.size}</td><td style="display:flex;gap:.35rem"><button class="btn btn-ghost btn-sm nav-ac" onclick="openEdit('${g._id}')">Edit</button><button class="btn btn-danger btn-sm nav-ac" onclick="openDelete('${g._id}','${g.name}')">Del</button></td></tr>`).join('');}
+function openCreate(){editId=null;document.getElementById('modal-title').textContent='Add Group';document.getElementById('f-name').value='';document.getElementById('f-size').value=30;document.getElementById('form-error').textContent='';Modal.open('modal-form');}
+function openEdit(id){const g=items.find(x=>x._id===id);if(!g)return;editId=id;document.getElementById('modal-title').textContent='Edit Group';document.getElementById('f-name').value=g.name;document.getElementById('f-dept').value=g.department?._id||'';document.getElementById('f-size').value=g.size;document.getElementById('form-error').textContent='';Modal.open('modal-form');}
+async function save(){const name=document.getElementById('f-name').value.trim(),dept=document.getElementById('f-dept').value,errEl=document.getElementById('form-error');errEl.textContent='';if(!name||!dept){errEl.textContent='Name and department required.';return;}const body={name,department:dept,size:Number(document.getElementById('f-size').value)};const btn=document.getElementById('btn-save');btnLoading(btn,true);try{if(editId){await API.patch(`/student-groups/${editId}`,body);Toast.success('Updated');}else{await API.post('/student-groups',body);Toast.success('Created');}Modal.close('modal-form');await load();}catch(err){errEl.textContent=err.data?.error||err.message;}finally{btnLoading(btn,false);}}
+function openDelete(id,name){deleteId=id;document.getElementById('del-name').textContent=name;Modal.open('modal-delete');}
+document.getElementById('btn-confirm-delete').onclick=async()=>{try{await API.delete(`/student-groups/${deleteId}`);Toast.success('Deleted');Modal.close('modal-delete');await load();}catch(err){Toast.error(err.message);}};
+init();
+</script>
+</body>
+</html>

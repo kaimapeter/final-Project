@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>My Availability – TimetableIQ</title><link rel="stylesheet" href="/css/style.css"/></head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title">My Availability &amp; Preferences</span></div>
+    <div class="page-content fade-in">
+      <div style="max-width:680px">
+
+        <div class="card mb-2" id="profile-card">
+          <div class="card-header"><span class="card-title">My Profile</span></div>
+          <div id="profile-info"><div class="spinner"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Scheduling Preferences</span></div>
+
+          <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;margin-bottom:1.25rem">
+            <div style="font-size:.8rem;font-weight:600;color:var(--text-secondary);margin-bottom:.75rem">PREFERENCES</div>
+            <div style="display:flex;flex-direction:column;gap:.75rem">
+              <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.88rem">
+                <input type="checkbox" id="p-noearly" style="width:auto"/>
+                Avoid 8 AM classes (will be respected where possible)
+              </label>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label">Maximum hours per day</label>
+                <input class="form-input" id="p-maxhours" type="number" min="1" max="10" value="6" style="max-width:120px"/>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:.8rem;font-weight:600;color:var(--text-secondary);margin-bottom:.75rem">MARK UNAVAILABLE SLOTS</div>
+            <p style="font-size:.83rem;color:var(--text-secondary);margin-bottom:1rem">Click a slot to mark yourself as unavailable. These are treated as hard constraints during generation.</p>
+            <div id="slot-grid"><div class="spinner"></div></div>
+          </div>
+
+          <div class="modal-footer" style="padding-top:1.25rem;margin-top:1.25rem;border-top:1px solid var(--border)">
+            <div id="save-error" class="form-error"></div>
+            <button class="btn btn-primary" id="btn-save" onclick="savePreferences()">Save Preferences</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let allSlots=[], selectedSlotIds=new Set();
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+
+async function init(){
+  renderSidebar();
+  const user=await requireAuth('lecturer');
+  if(!user)return;
+  applyRoleNav(user.role);
+  document.getElementById('app').style.display='flex';
+
+  const [profileRes,slotsRes]=await Promise.allSettled([
+    API.get('/lecturers/me'),
+    API.get('/timeslots'),
+  ]);
+
+  if(profileRes.status==='fulfilled'){
+    const l=profileRes.value.lecturer;
+    document.getElementById('profile-info').innerHTML=`
+      <div style="display:flex;gap:1rem;align-items:center">
+        <div class="user-avatar" style="width:48px;height:48px;font-size:1.1rem">${initials(l.name)}</div>
+        <div>
+          <div style="font-weight:700;font-size:1rem">${l.name}</div>
+          <div class="text-muted" style="font-size:.85rem">${l.email}</div>
+          <div class="text-muted" style="font-size:.82rem">${l.department?.name||''}</div>
+          <div style="margin-top:.35rem">${(l.qualifications||[]).map(q=>`<span class="badge badge-grey" style="margin-right:.25rem">${q}</span>`).join('')}</div>
+        </div>
+      </div>`;
+    document.getElementById('p-noearly').checked=l.preferences?.noEarlyMornings||false;
+    document.getElementById('p-maxhours').value=l.preferences?.maxHoursPerDay||6;
+    // pre-select unavailable slots
+    (l.unavailableSlots||[]).forEach(s=>selectedSlotIds.add(s._id||s));
+  } else {
+    document.getElementById('profile-info').innerHTML='<p class="text-muted">No lecturer profile linked to your account. Contact an administrator.</p>';
+  }
+
+  if(slotsRes.status==='fulfilled'){
+    allSlots=slotsRes.value.timeSlots;
+    renderSlotGrid();
+  }
+}
+
+function renderSlotGrid(){
+  const container=document.getElementById('slot-grid');
+  if(!allSlots.length){container.innerHTML='<p class="text-muted" style="font-size:.85rem">No time slots configured yet.</p>';return;}
+
+  // group by day
+  const byDay={};
+  DAYS.forEach(d=>byDay[d]=[]);
+  allSlots.forEach(s=>{if(byDay[s.day])byDay[s.day].push(s);});
+  DAYS.forEach(d=>byDay[d].sort((a,b)=>a.order-b.order));
+
+  let html='<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem">';
+  DAYS.forEach(day=>{
+    html+=`<div><div style="font-size:.75rem;font-weight:600;text-align:center;padding:.35rem;color:var(--text-secondary);background:var(--bg-elevated);border-radius:var(--radius-sm);margin-bottom:.3rem">${day.slice(0,3).toUpperCase()}</div>`;
+    byDay[day].forEach(s=>{
+      const sel=selectedSlotIds.has(s._id);
+      html+=`<div class="slot-btn" data-id="${s._id}" onclick="toggleSlot('${s._id}')" style="
+        text-align:center;padding:.35rem .2rem;border-radius:var(--radius-sm);cursor:pointer;font-size:.75rem;font-family:var(--font-mono);
+        margin-bottom:.25rem;border:1px solid ${sel?'var(--red)':'var(--border)'};
+        background:${sel?'var(--red-soft)':'var(--bg-elevated)'};
+        color:${sel?'var(--red)':'var(--text-secondary)'};
+        transition:all .15s;">${s.startTime}</div>`;
+    });
+    html+='</div>';
+  });
+  html+='</div>';
+  html+='<p style="font-size:.78rem;color:var(--text-muted);margin-top:.75rem">🔴 Red = unavailable · Click to toggle</p>';
+  container.innerHTML=html;
+}
+
+function toggleSlot(id){
+  if(selectedSlotIds.has(id))selectedSlotIds.delete(id);
+  else selectedSlotIds.add(id);
+  // re-render just that button
+  document.querySelectorAll('.slot-btn').forEach(btn=>{
+    if(btn.dataset.id===id){
+      const sel=selectedSlotIds.has(id);
+      btn.style.border=`1px solid ${sel?'var(--red)':'var(--border)'}`;
+      btn.style.background=sel?'var(--red-soft)':'var(--bg-elevated)';
+      btn.style.color=sel?'var(--red)':'var(--text-secondary)';
+    }
+  });
+}
+
+async function savePreferences(){
+  const errEl=document.getElementById('save-error'); errEl.textContent='';
+  const body={
+    unavailableSlots:[...selectedSlotIds],
+    preferences:{
+      noEarlyMornings:document.getElementById('p-noearly').checked,
+      maxHoursPerDay:Number(document.getElementById('p-maxhours').value),
+    }
+  };
+  const btn=document.getElementById('btn-save'); btnLoading(btn,true);
+  try{
+    await API.patch('/lecturers/me/availability',body);
+    Toast.success('Preferences saved successfully');
+  }catch(err){
+    errEl.textContent=err.data?.error||err.message;
+  }finally{btnLoading(btn,false);}
+}
+
+init();
+</script>
+</body>
+</html>

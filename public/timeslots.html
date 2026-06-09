@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Time Slots – TimetableIQ</title><link rel="stylesheet" href="/css/style.css"/></head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title">Time Slots</span>
+      <div class="topbar-actions">
+        <button class="btn btn-secondary btn-sm nav-admin" onclick="seedDefaults()" title="Seed standard 8AM–5PM slots">Seed Defaults</button>
+        <button class="btn btn-primary btn-sm nav-admin" onclick="openCreate()">+ Add Slot</button>
+      </div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Day</th><th>Start</th><th>End</th><th>Order</th><th></th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="5" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><span class="modal-title" id="modal-title">Add Time Slot</span><button class="modal-close" onclick="Modal.close('modal-form')">✕</button></div>
+    <div class="form-group"><label class="form-label">Day *</label>
+      <select class="form-select" id="f-day">
+        <option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Start Time *</label><input class="form-input" id="f-start" type="time" value="08:00"/></div>
+      <div class="form-group"><label class="form-label">End Time *</label><input class="form-input" id="f-end" type="time" value="09:00"/></div>
+    </div>
+    <div class="form-group"><label class="form-label">Order (sort index)</label><input class="form-input" id="f-order" type="number" min="1" value="1"/></div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button><button class="btn btn-primary" id="btn-save" onclick="save()">Save</button></div>
+  </div>
+</div>
+<div class="modal-backdrop" id="modal-delete">
+  <div class="modal" style="max-width:360px">
+    <div class="modal-header"><span class="modal-title">Delete Slot</span><button class="modal-close" onclick="Modal.close('modal-delete')">✕</button></div>
+    <p style="font-size:.9rem;color:var(--text-secondary)">Delete this time slot?</p>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-delete')">Cancel</button><button class="btn btn-danger" id="btn-confirm-delete">Delete</button></div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let items=[],editId=null,deleteId=null;
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+const HOURS=['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'];
+
+async function init(){ renderSidebar(); const user=await requireAuth(); if(!user) return; applyRoleNav(user.role); document.querySelectorAll('.nav-admin').forEach(el=>el.style.display=user.role==='admin'?'':'none'); document.getElementById('app').style.display='flex'; await load(); }
+async function load(){ try{const d=await API.get('/timeslots'); items=d.timeSlots; render();}catch(err){Toast.error(err.message);} }
+const dayOrder={Monday:0,Tuesday:1,Wednesday:2,Thursday:3,Friday:4};
+function render(){ const tbody=document.getElementById('tbody'); if(!items.length){tbody.innerHTML='<tr><td colspan="5" class="table-empty">No time slots. Use "Seed Defaults" to create a standard week.</td></tr>';return;} const sorted=[...items].sort((a,b)=>dayOrder[a.day]-dayOrder[b.day]||a.order-b.order); tbody.innerHTML=sorted.map(s=>`<tr><td><strong>${s.day}</strong></td><td style="font-family:var(--font-mono)">${s.startTime}</td><td style="font-family:var(--font-mono)">${s.endTime}</td><td>${s.order}</td><td style="display:flex;gap:.35rem"><button class="btn btn-ghost btn-sm nav-admin" onclick="openEdit('${s._id}')">Edit</button><button class="btn btn-danger btn-sm nav-admin" onclick="openDelete('${s._id}')">Del</button></td></tr>`).join(''); }
+function openCreate(){ editId=null; document.getElementById('modal-title').textContent='Add Time Slot'; document.getElementById('f-start').value='08:00'; document.getElementById('f-end').value='09:00'; document.getElementById('f-order').value=1; document.getElementById('form-error').textContent=''; Modal.open('modal-form'); }
+function openEdit(id){ const s=items.find(x=>x._id===id); if(!s) return; editId=id; document.getElementById('modal-title').textContent='Edit Slot'; document.getElementById('f-day').value=s.day; document.getElementById('f-start').value=s.startTime; document.getElementById('f-end').value=s.endTime; document.getElementById('f-order').value=s.order; document.getElementById('form-error').textContent=''; Modal.open('modal-form'); }
+async function save(){ const errEl=document.getElementById('form-error'); errEl.textContent=''; const body={day:document.getElementById('f-day').value,startTime:document.getElementById('f-start').value,endTime:document.getElementById('f-end').value,order:Number(document.getElementById('f-order').value)}; if(!body.startTime||!body.endTime){errEl.textContent='Start and end time required.';return;} const btn=document.getElementById('btn-save'); btnLoading(btn,true); try{if(editId){await API.patch(`/timeslots/${editId}`,body);Toast.success('Updated');}else{await API.post('/timeslots',body);Toast.success('Created');} Modal.close('modal-form'); await load();}catch(err){errEl.textContent=err.data?.error||err.message;}finally{btnLoading(btn,false);} }
+
+async function seedDefaults(){
+  if(!confirm('This will create standard Mon–Fri 8AM–5PM hourly slots. Continue?')) return;
+  let order=1; const slots=[];
+  DAYS.forEach(day=>{ HOURS.forEach((start,i)=>{ if(i<HOURS.length-1) slots.push({day,startTime:start,endTime:HOURS[i+1],order:order++}); }); });
+  const btn=document.querySelector('.btn-secondary'); btnLoading(btn,true);
+  try{
+    for(const s of slots){ await API.post('/timeslots',s); }
+    Toast.success(`${slots.length} default slots created`); await load();
+  }catch(err){Toast.error(err.message);}finally{btnLoading(btn,false);}
+}
+
+function openDelete(id){ deleteId=id; Modal.open('modal-delete'); }
+document.getElementById('btn-confirm-delete').onclick=async()=>{ try{await API.delete(`/timeslots/${deleteId}`);Toast.success('Deleted');Modal.close('modal-delete');await load();}catch(err){Toast.error(err.message);} };
+init();
+</script>
+</body>
+</html>

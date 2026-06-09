@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>User Accounts – TimetableIQ</title><link rel="stylesheet" href="/css/style.css"/></head>
+<body>
+<div class="layout" id="app" style="display:none">
+  <div id="sidebar-mount"></div>
+  <div class="main">
+    <div class="topbar"><span class="topbar-title">User Accounts</span>
+      <div class="topbar-actions"><button class="btn btn-primary btn-sm" onclick="openCreate()">+ Create User</button></div>
+    </div>
+    <div class="page-content fade-in">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">All Users</span>
+          <select class="form-select" id="filter-role" style="width:160px" onchange="filterTable()">
+            <option value="">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="coordinator">Coordinator</option>
+            <option value="lecturer">Lecturer</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Status</th><th>Created</th><th></th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="7" class="table-empty"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-form">
+  <div class="modal">
+    <div class="modal-header"><span class="modal-title" id="modal-title">Create User</span><button class="modal-close" onclick="Modal.close('modal-form')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Full Name *</label><input class="form-input" id="f-name" placeholder="Jane Smith"/></div>
+      <div class="form-group"><label class="form-label">Email *</label><input class="form-input" id="f-email" type="email" placeholder="jane@uni.edu"/></div>
+    </div>
+    <div class="form-row" id="password-row">
+      <div class="form-group"><label class="form-label">Password *</label><input class="form-input" id="f-pass" type="password" placeholder="Min 8 chars, uppercase, number"/></div>
+      <div class="form-group"><label class="form-label">Role *</label>
+        <select class="form-select" id="f-role"><option value="lecturer">Lecturer</option><option value="coordinator">Coordinator</option><option value="admin">Admin</option></select>
+      </div>
+    </div>
+    <div class="form-group" id="edit-role-row" style="display:none">
+      <label class="form-label">Role *</label>
+      <select class="form-select" id="f-role-edit"><option value="lecturer">Lecturer</option><option value="coordinator">Coordinator</option><option value="admin">Admin</option></select>
+    </div>
+    <div class="form-group"><label class="form-label">Department</label><select class="form-select" id="f-dept"></select></div>
+    <div class="form-group" id="active-row" style="display:none">
+      <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.88rem">
+        <input type="checkbox" id="f-active" style="width:auto"/> Account active
+      </label>
+    </div>
+    <div id="form-error" class="form-error"></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="Modal.close('modal-form')">Cancel</button><button class="btn btn-primary" id="btn-save" onclick="saveUser()">Save</button></div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script><script src="/js/sidebar.js"></script>
+<script>
+let users=[],editId=null;
+async function init(){renderSidebar();const user=await requireAuth('admin');if(!user)return;applyRoleNav(user.role);document.getElementById('app').style.display='flex';try{const d=await API.get('/departments');const sel=document.getElementById('f-dept');sel.innerHTML='<option value="">No Department</option>';d.departments.forEach(dep=>sel.innerHTML+=`<option value="${dep._id}">${dep.name}</option>`);}catch{}await load();}
+async function load(){try{const d=await API.get('/users');users=d.users;filterTable();}catch(err){Toast.error(err.message);}}
+function filterTable(){const role=document.getElementById('filter-role').value;render(role?users.filter(u=>u.role===role):users);}
+function render(data){const tbody=document.getElementById('tbody');if(!data.length){tbody.innerHTML='<tr><td colspan="7" class="table-empty">No users found.</td></tr>';return;}tbody.innerHTML=data.map(u=>`<tr><td><div style="display:flex;align-items:center;gap:.6rem"><div class="user-avatar" style="width:28px;height:28px;font-size:.72rem">${initials(u.name)}</div><strong>${u.name}</strong></div></td><td class="text-muted">${u.email}</td><td>${roleBadge(u.role)}</td><td>${u.department?.name||'–'}</td><td>${u.isActive?'<span class="badge badge-green">Active</span>':'<span class="badge badge-red">Inactive</span>'}</td><td class="text-muted" style="font-size:.8rem">${fmtDate(u.createdAt)}</td><td style="display:flex;gap:.35rem"><button class="btn btn-ghost btn-sm" onclick="openEdit('${u._id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deactivate('${u._id}','${u.name}')">${u.isActive?'Deactivate':'–'}</button></td></tr>`).join('');}
+function openCreate(){editId=null;document.getElementById('modal-title').textContent='Create User';['f-name','f-email','f-pass'].forEach(id=>document.getElementById(id).value='');document.getElementById('password-row').style.display='';document.getElementById('edit-role-row').style.display='none';document.getElementById('active-row').style.display='none';document.getElementById('form-error').textContent='';Modal.open('modal-form');}
+function openEdit(id){const u=users.find(x=>x._id===id);if(!u)return;editId=id;document.getElementById('modal-title').textContent='Edit User';document.getElementById('f-name').value=u.name;document.getElementById('f-email').value=u.email;document.getElementById('f-role-edit').value=u.role;document.getElementById('f-dept').value=u.department?._id||'';document.getElementById('f-active').checked=u.isActive;document.getElementById('password-row').style.display='none';document.getElementById('edit-role-row').style.display='';document.getElementById('active-row').style.display='';document.getElementById('form-error').textContent='';Modal.open('modal-form');}
+async function saveUser(){const errEl=document.getElementById('form-error');errEl.textContent='';const name=document.getElementById('f-name').value.trim(),email=document.getElementById('f-email').value.trim();if(!name||!email){errEl.textContent='Name and email required.';return;}const btn=document.getElementById('btn-save');btnLoading(btn,true);try{if(editId){const body={name,role:document.getElementById('f-role-edit').value,department:document.getElementById('f-dept').value||undefined,isActive:document.getElementById('f-active').checked};await API.patch(`/users/${editId}`,body);Toast.success('User updated');}else{const pass=document.getElementById('f-pass').value;if(!pass||pass.length<8){errEl.textContent='Password must be at least 8 characters.';btnLoading(btn,false);return;}await API.post('/users',{name,email,password:pass,role:document.getElementById('f-role').value,department:document.getElementById('f-dept').value||undefined});Toast.success('User created');}Modal.close('modal-form');await load();}catch(err){errEl.textContent=err.data?.error||err.message;}finally{btnLoading(btn,false);}}
+async function deactivate(id,name){if(!confirm(`Deactivate ${name}?`))return;try{await API.patch(`/users/${id}/deactivate`);Toast.success('Account deactivated');await load();}catch(err){Toast.error(err.message);}}
+init();
+</script>
+</body>
+</html>
